@@ -1,0 +1,74 @@
+name: Generate Arabic narrator audio
+on:
+  push:
+    branches: [audio-razan-preflight]
+    paths: ['.github/workflows/arabic-narrator.yml']
+permissions:
+  contents: write
+jobs:
+  synthesize:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Fetch open model and frontend
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          GIT_LFS_SKIP_SMUDGE=1 git clone --depth 1 https://huggingface.co/spaces/oddadmix/voca-arabic "$RUNNER_TEMP/narrator"
+          python -m pip install onnxruntime numpy soundfile huggingface_hub
+          curl --fail --silent --show-error --location https://huggingface.co/oddadmix/tiny-voca-arabic-v2.1/resolve/main/onnx/model.onnx --output "$RUNNER_TEMP/model.onnx"
+      - name: Synthesize and validate all 27 MP3s
+        run: |
+          PYTHONPATH="$RUNNER_TEMP/narrator" python - <<'PY'
+          import os, pathlib, re, subprocess, tempfile
+          import numpy as np, onnxruntime as ort, soundfile as sf
+          from tiny_voca_ar.numbers import expand_numbers
+          from tiny_voca_ar.text import phonemize
+          temp = pathlib.Path(os.environ['RUNNER_TEMP'])
+          doc = pathlib.Path('AUDIO.md')
+          original = doc.read_text()
+          rows = re.findall(r'^\| `([a-z0-9-]+\.mp3)` \| [^|]+ \| ([^|]+?) \|$', original, re.M)
+          assets = pathlib.Path('assets/audio')
+          assert len(rows) == 27 and {name for name, _ in rows} == {p.name for p in assets.glob('*.mp3')}
+          session = ort.InferenceSession(str(temp / 'model.onnx'), providers=['CPUExecutionProvider'])
+          def scalar(value):
+              return np.array([value], dtype=np.float32)
+          for name, script in rows:
+              phones = phonemize(expand_numbers(script))
+              assert 0 < len(phones.ids) <= 500, (name, len(phones.ids))
+              audio, _ = session.run(None, {
+                  'tokens': np.array([phones.ids], dtype=np.int64),
+                  'stress': np.array([phones.stress], dtype=np.int64),
+                  'voice': np.array([4], dtype=np.int64),
+                  'speed': scalar(0.95), 'pitch_shift': scalar(0.0), 'pitch_range': scalar(1.0)
+              })
+              waveform = audio[0]
+              peak = float(np.max(np.abs(waveform)))
+              assert np.isfinite(waveform).all() and peak > 0.003 and waveform.size >= 4800, name
+              wav = temp / 'narrator-preview.wav'
+              sf.write(wav, waveform * (0.83 / peak), 24000)
+              output = assets / name
+              subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(wav), '-codec:a', 'libmp3lame', '-b:a', '64k', str(output)], check=True)
+              subprocess.run(['ffmpeg', '-v', 'error', '-xerror', '-i', str(output), '-f', 'null', '-'], check=True)
+              print('Validated', name, round(waveform.size / 24000, 2), flush=True)
+          worker = pathlib.Path('sw.js')
+          updated, count = re.subn(r'bustan-core-v(\d+)', lambda m: 'bustan-core-v' + str(int(m[1])+1), worker.read_text())
+          assert count == 1
+          worker.write_text(updated)
+          sections = original.split('\n\n', 3)
+          sections[1] = 'المقاطع التعليمية الـ٢٧ بصوت الراوية الاصطناعي sf1 بالفصحى من نموذج [Tiny Voca Arabic v2.1](https://huggingface.co/oddadmix/tiny-voca-arabic-v2.1)، بصيغة MP3.'
+          doc.write_text('\n\n'.join(sections))
+          PY
+      - name: Save verified release to a staging branch
+        run: |
+          git diff --check
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add AUDIO.md sw.js assets/audio
+          git commit -m 'Replace educational audio with the Tiny Voca Arabic narrator'
+          git push origin HEAD:refs/heads/arabic-narrator-release
+          git rev-parse HEAD
