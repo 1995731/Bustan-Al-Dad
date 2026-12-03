@@ -1,0 +1,27 @@
+name: Restore original audio
+on:
+  push:
+    branches: [audio-razan-preflight]
+    paths: ['.github/workflows/restore-audio.yml']
+permissions:
+  contents: write
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = 4a29f2b28b940846d4909057d9439ade6e676383
+          git restore --source=8299d5a2d35e55c9146b965dc58c05c4ee50fa22 -- AUDIO.md assets/audio/welcome.mp3 assets/audio/instructions.mp3 assets/audio/lesson-reading.mp3
+          sed -i 's/bustan-core-v8/bustan-core-v9/' sw.js
+          git diff --check
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add AUDIO.md assets/audio sw.js
+          git commit -m 'Restore the original educational voice recordings'
+          git push origin HEAD:refs/heads/audio-razan-release
+          git rev-parse HEAD
