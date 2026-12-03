@@ -1,0 +1,25 @@
+name: Verify live audio
+on:
+  push:
+    branches: [audio-razan-preflight]
+    paths: ['.github/workflows/check-live-audio.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: |
+          python - <<'PY'
+          import pathlib, urllib.request
+          base = 'https://1995731.github.io/Bustan-Al-Dad/'
+          paths = ['sw.js', 'assets/audio/welcome.mp3', 'assets/audio/instructions.mp3', 'assets/audio/lesson-reading.mp3']
+          for path in paths:
+              with urllib.request.urlopen(base + path, timeout=20) as response:
+                  match = response.read() == pathlib.Path(path).read_bytes()
+              print(path, 'matches published version' if match else 'differs')
+              assert match, path
+          PY
