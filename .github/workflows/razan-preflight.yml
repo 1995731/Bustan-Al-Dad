@@ -1,4 +1,4 @@
-name: Add Wiam to the ElevenLabs voice library
+name: Verify Wiam in My Voices
 on:
   push:
     branches: [audio-razan-preflight]
@@ -17,18 +17,7 @@ jobs:
           key = os.environ['ELEVENLABS_API_KEY']
           if not key:
               raise SystemExit('ElevenLabs secret is empty')
-          owner = '56dab889c51c48c05b6f7d00eae43e9bc2cfb50a6c3a19f3ef6298461'
-          voice = 'R5kMoWNNTn84ezIJA53m'
-          request = urllib.request.Request(
-              f'https://api.elevenlabs.io/v1/voices/add/{owner}/{voice}',
-              data=json.dumps({'new_name': 'Wiam - Confident'}).encode(),
-              headers={'xi-api-key': key, 'Content-Type': 'application/json'})
-          try:
-              with urllib.request.urlopen(request, timeout=30) as response:
-                  print('Added voice:', json.load(response)['voice_id'])
-          except urllib.error.HTTPError as error:
-              print('Add voice:', error.code, json.load(error).get('detail'))
-          for path in ['/v1/shared-voices?language=ar&gender=female&search=Fardous', '/v1/shared-voices?language=ar&gender=female&search=Modern%20Standard%20Arabic']:
+          for path in ['/v2/voices?search=Wiam']:
               request = urllib.request.Request('https://api.elevenlabs.io'+path, headers={'xi-api-key':key})
               try:
                   with urllib.request.urlopen(request, timeout=30) as response:
