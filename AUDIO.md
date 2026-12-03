@@ -1,6 +1,6 @@
 # دليل الصوت التعليمي
 
-المقاطع التعليمية الـ٢٧ بصوت أليس (Alice) بالفصحى، من [elevenlabs.io](https://elevenlabs.io/).
+المقاطع التعليمية الـ٢٧ بصوت الراوية الاصطناعي sf1 بالفصحى من نموذج [Tiny Voca Arabic v2.1](https://huggingface.co/oddadmix/tiny-voca-arabic-v2.1)، بصيغة MP3.
 
 وُلّدت ملفات MP3 من نصوص الجدول وتُخزّن محليًا ضمن موارد التطبيق.
 
