@@ -1,0 +1,36 @@
+name: Verify deployed Arabic narrator recordings
+on:
+  push:
+    branches: [audio-razan-preflight]
+    paths: ['.github/workflows/check-narrator-live.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: f6308319380e0b17717d9a8e3c2db2d3500c9050
+      - run: |
+          python - <<'PY'
+          import concurrent.futures, pathlib, time, urllib.request
+          base = 'https://1995731.github.io/Bustan-Al-Dad/'
+          def matches(path):
+              request = urllib.request.Request(base + str(path) + '?release=arabic-narrator', headers={'Cache-Control': 'no-cache'})
+              with urllib.request.urlopen(request, timeout=15) as response:
+                  return response.read() == path.read_bytes()
+          worker = pathlib.Path('sw.js')
+          for _ in range(15):
+              if matches(worker):
+                  break
+              time.sleep(5)
+          else:
+              raise SystemExit('Published service worker did not update')
+          clips = sorted(pathlib.Path('assets/audio').glob('*.mp3'))
+          assert len(clips) == 27
+          with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+              for path, matched in zip(clips, pool.map(matches, clips)):
+                  assert matched, path
+                  print('Live asset matches:', path)
+          PY
