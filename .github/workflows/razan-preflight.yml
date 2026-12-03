@@ -25,7 +25,7 @@ jobs:
               except urllib.error.HTTPError as error:
                   body = json.load(error)
                   detail = body.get('detail', {})
-                  print(path, error.code, detail.get('status') if isinstance(detail, dict) else '')
+                  print(path, error.code, (detail.get('status'), detail.get('message')) if isinstance(detail, dict) else '')
                   continue
               if 'voices' in data:
                   for voice in data['voices']:
