@@ -17,8 +17,9 @@ jobs:
           python-version: '3.11'
       - name: Fetch open model and frontend
         run: |
-          sudo apt-get update && sudo apt-get install -y ffmpeg
+          if ! command -v ffmpeg; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
           GIT_LFS_SKIP_SMUDGE=1 git clone --depth 1 https://huggingface.co/spaces/oddadmix/voca-arabic "$RUNNER_TEMP/narrator"
+          git -C "$RUNNER_TEMP/narrator" lfs pull --include="catt_tashkeel/onnx_models/ed_model/**"
           python -m pip install onnxruntime numpy soundfile huggingface_hub
           curl --fail --silent --show-error --location https://huggingface.co/oddadmix/tiny-voca-arabic-v2.1/resolve/main/onnx/model.onnx --output "$RUNNER_TEMP/model.onnx"
       - name: Synthesize and validate all 27 MP3s
