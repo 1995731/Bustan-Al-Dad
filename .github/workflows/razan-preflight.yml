@@ -1,4 +1,4 @@
-name: Check Razan availability
+name: Check ElevenLabs Arabic voices
 on:
   push:
     branches: [audio-razan-preflight]
@@ -17,7 +17,7 @@ jobs:
           key = os.environ['ELEVENLABS_API_KEY']
           if not key:
               raise SystemExit('ElevenLabs secret is empty')
-          for path in ['/v2/voices?search=Razan', '/v1/user/subscription']:
+          for path in ['/v2/voices?search=Arabic&page_size=30', '/v1/user/subscription']:
               request = urllib.request.Request('https://api.elevenlabs.io'+path, headers={'xi-api-key':key})
               try:
                   with urllib.request.urlopen(request, timeout=30) as response:
