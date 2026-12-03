@@ -1,6 +1,6 @@
 importScripts('./audio-catalog.js');
 
-const CACHE = 'bustan-core-v4';
+const CACHE = 'bustan-core-v5';
 const CORE = [
   './','./index.html','./style.css','./app.js','./engine.js','./content.js','./quran.js',
   './activity.js','./icons.js','./handwriting.js','./media.js','./audio-catalog.js','./recitation.js','./manifest.webmanifest',

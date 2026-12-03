@@ -59,7 +59,7 @@ function footer() {
 function home() {
   return `<div class="shell">
   <section class="hero" aria-labelledby="hero-title">
-    <img class="hero-art" src="assets/orchard.webp" alt="رفيق الضاد يرحّب بالطلاب تحت شجرة مثمرة على طريق البستان" width="1400" height="933" fetchpriority="high">
+    <img class="hero-art" src="assets/orchard.webp" alt="ممر حجري بين الأشجار المثمرة والزهور في البستان" width="1400" height="933" fetchpriority="high">
     <div class="hero-content">
       <span class="pill hero-pill">${icon('leaf')} الوحدة الأولى · عظمة الخالق</span>
       <h1 id="hero-title">رحلة في <em>بستان الضاد</em></h1>
