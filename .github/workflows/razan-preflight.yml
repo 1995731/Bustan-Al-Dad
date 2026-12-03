@@ -1,4 +1,4 @@
-name: Verify Wiam in My Voices
+name: Check the built-in Alice voice
 on:
   push:
     branches: [audio-razan-preflight]
@@ -17,7 +17,7 @@ jobs:
           key = os.environ['ELEVENLABS_API_KEY']
           if not key:
               raise SystemExit('ElevenLabs secret is empty')
-          for path in ['/v2/voices?search=Wiam']:
+          for path in ['/v2/voices?search=Alice']:
               request = urllib.request.Request('https://api.elevenlabs.io'+path, headers={'xi-api-key':key})
               try:
                   with urllib.request.urlopen(request, timeout=30) as response:
