@@ -8,7 +8,7 @@ const origin=process.env.BUSTAN_URL??'http://127.0.0.1:3000/';
 const browser=await chromium.launch({
   executablePath:process.env.CHROMIUM_PATH,
   headless:true,
-  args:['--no-sandbox','--disable-dev-shm-usage']
+  args:['--no-sandbox','--disable-dev-shm-usage',...(process.env.CHROMIUM_SPKI?['--ignore-certificate-errors-spki-list='+process.env.CHROMIUM_SPKI]:[])]
 });
 const errors=[];
 const context=await browser.newContext({viewport:{width:1440,height:1000}});
@@ -153,6 +153,13 @@ try {
       assert.match(await page.locator('.feedback').textContent(),/خطوة أبسط/);
     }
     await complete(practice[id][tier]);
+    if(id==='reading') {
+      assert.equal((await state()).skills.reading.score,67);
+      await act('activity-reset');
+      assert.equal(await page.locator('#question').textContent(),practice.reading[1][0].prompt);
+      await complete(practice.reading[1]);
+      assert.equal((await state()).skills.reading.score,100);
+    }
     await goto('mastery/'+id);
     await complete(mastery[id]);
   }

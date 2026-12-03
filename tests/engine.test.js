@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {pre,post,stations,practice,mastery,games,dictationFallback} from '../content.js';
 import verses from '../quran.js';
-import {level,correct,report,fresh,readState,rating,progress,stars,unit,certified,nextStation,ids} from '../engine.js';
+import {level,pct,correct,report,fresh,readState,rating,progress,stars,unit,certified,nextStation,ids} from '../engine.js';
 
 test('parallel tests measure the same four skills with unique items',()=>{
   for (const test of [pre,post]) {
@@ -30,6 +30,7 @@ test('tier boundaries, distinct activities, current score and recommended statio
   assert.deepEqual([null,0,59,60,79,80,100].map(level),[1,0,0,1,1,2,2]);
   for(const s of stations) {
     assert.equal(practice[s.id].length,3);
+    for(const bank of practice[s.id]) assert.equal(level(pct(2,bank.length)),1);
     assert.equal(new Set(practice[s.id].flat().map(q=>q.prompt)).size,practice[s.id].flat().length);
   }
   const state=fresh();
@@ -60,4 +61,6 @@ test('content includes the complete numbered passage and eight playable games',(
   assert.match(verses[0].text,/خَلَقَهَا/);
   assert.match(verses.at(-1).text,/تَشۡكُرُونَ$/);
   assert.equal(games.length,8);
+  const examItems = new Set([...pre,...post].map(q=>q.prompt));
+  assert.equal(games.flatMap(game=>game[3]??[]).some(q=>examItems.has(q.prompt)),false);
 });

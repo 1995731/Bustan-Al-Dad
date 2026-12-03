@@ -1,4 +1,4 @@
-const CACHE = 'bustan-core-v1';
+const CACHE = 'bustan-core-v2';
 const CORE = [
   './','./index.html','./style.css','./app.js','./engine.js','./content.js','./quran.js',
   './activity.js','./icons.js','./handwriting.js','./media.js','./manifest.webmanifest',

@@ -376,3 +376,5 @@ dialog>.row{margin:11px 0}
 .matching-grid .option{width:100%;margin-bottom:6px}
 .matching-grid .option:disabled{color:#406248;background:#e4f3e6}
 .sort-token{width:max-content;max-width:100%;border:1px dashed #7e9e87;background:#edf5e9;padding:6px 12px;border-radius:9px;color:#315f42;cursor:grab;margin:8px 0}
+
+.sort-word { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }

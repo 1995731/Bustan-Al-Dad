@@ -25,13 +25,14 @@ function choices(q,answer) {
 }
 export function question(q,session,{exam=false,allowHint=false,next='',previous=false,hero='',section=''}={}) {
   const value=session.value;
+  const tile=q.kind==='sort'&&!exam?q.prompt.match(/«([^»]+)»/)?.[1]:null;
   return `<section class="panel activity" aria-labelledby="question">
     <div class="row spread"><span class="pill">${esc(section)}</span><span class="subtle">${n(session.index+1)} / ${n(session.total)}</span></div>
     ${bar((session.index/session.total)*100,'تقدم النشاط')}
     ${hero}
     <h2 id="question" tabindex="-1">${esc(q.prompt)}</h2>
     ${q.audio?sound(q.audio,'استمع إلى الكلمة'):''}
-    <div data-response>${q.kind==='sort'&&!exam?'<div class="sort-token" draggable="true" tabindex="0" aria-label="اسحب البطاقة إلى السلة أو اختر السلة بالنقر">'+icon('leaf')+' اسحب البطاقة إلى السلة أو انقر عليها</div>':''}${q.kind==='order'?orderMarkup(q,value):q.kind==='dictation'?`<label class="field">إجابتك<input id="dictation" type="text" autocomplete="off" spellcheck="false" value="${esc(value)}" placeholder="اكتب الكلمة هنا"></label>`:choices(q,value)}</div>
+    <div data-response>${tile?`<div class="sort-word"><span class="sort-token" draggable="true">${icon('leaf')} ${esc(tile)}</span><span>اسحب الكلمة إلى السلة أو اختر السلة بالنقر.</span></div>`:''}${q.kind==='order'?orderMarkup(q,value):q.kind==='dictation'?`<label class="field">إجابتك<input id="dictation" type="text" autocomplete="off" spellcheck="false" value="${esc(value)}" placeholder="اكتب الكلمة هنا"></label>`:choices(q,value)}</div>
     <div class="feedback ${session.success?'good':session.feedback?'helpful':''}" role="status">${session.feedback?icon(session.success?'check':'help')+'<span>'+esc(session.feedback)+'</span>':''}</div>
     ${!exam&&session.feedback&&!session.success&&session.misses>1?button('جرّب مثالًا علاجيًا','remedial','secondary small','leaf'):''}
     ${!exam&&session.feedback?sound(session.success?'success':'support','استمع إلى الإرشاد',true):''}
