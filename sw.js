@@ -1,6 +1,6 @@
 importScripts('./audio-catalog.js');
 
-const CACHE = 'bustan-core-v3';
+const CACHE = 'bustan-core-v4';
 const CORE = [
   './','./index.html','./style.css','./app.js','./engine.js','./content.js','./quran.js',
   './activity.js','./icons.js','./handwriting.js','./media.js','./audio-catalog.js','./recitation.js','./manifest.webmanifest',
@@ -28,7 +28,7 @@ async function mediaRange(response, range) {
 }
 
 self.addEventListener('install', event=>{
-  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE)).then(()=>self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE.map(file=>new Request(new URL(file,self.registration.scope),{cache:'reload'})))).then(()=>self.skipWaiting()));
 });
 self.addEventListener('activate',event=>{
   event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(x=>x.startsWith('bustan-core-')&&x!==CACHE).map(x=>caches.delete(x))))
@@ -38,7 +38,10 @@ self.addEventListener('fetch',event=>{
   const req=event.request;
   if(req.method!=='GET'||!req.url.startsWith(self.registration.scope)) return;
   if(req.mode==='navigate') {
-    event.respondWith(fetch(req).catch(()=>caches.match(new URL('./index.html',self.registration.scope))));
+    event.respondWith(caches.open(CACHE).then(async cache=>{
+      const index = await cache.match(new URL('./index.html',self.registration.scope));
+      return index ?? fetch(req);
+    }));
     return;
   }
   if(!coreUrls.has(req.url)) return;

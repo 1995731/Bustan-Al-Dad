@@ -50,6 +50,10 @@ export function bindRecitation(panel, {muted, stopLesson, showVerse}) {
       status.textContent = 'الصوت مكتوم. يمكنك تفعيله من أعلى الصفحة.';
       return;
     }
+    if (navigator.onLine===false) {
+      status.textContent = 'تحتاج التلاوة إلى اتصال. يمكنك قراءة الآيات ومتابعة الأنشطة دون اتصال.';
+      return;
+    }
     const action = ++actionId;
     stopLesson();
     if (id!==current) {
@@ -70,6 +74,9 @@ export function bindRecitation(panel, {muted, stopLesson, showVerse}) {
     }
   }
 
+  audio.addEventListener('error',()=>{
+    if (current!=null) reset('تعذّر تشغيل التلاوة. تحقّق من الاتصال أو افتح رابط المصدر.');
+  });
   audio.addEventListener('ended',()=>{
     if (!selection.value && current<last) start(current+1);
     else if (repeat.checked) {

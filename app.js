@@ -1,6 +1,6 @@
 import {academic,stations,vocab,pre,post,mastery,practice,games,faqs,dictationFallback} from './content.js';
 import verses from './quran.js';
-import {key,fresh,readState,level,paths,correct,report,rating,nextStation,progress,stars,unit,certified,pct} from './engine.js';
+import {key,fresh,readState,level,paths,normalize,correct,report,rating,nextStation,progress,stars,unit,certified,pct} from './engine.js';
 import {icon} from './icons.js';
 import {hasAudio,play,stop,pauseAudio,replay} from './media.js';
 import {recitationPanel,bindRecitation} from './recitation.js';
@@ -363,14 +363,33 @@ function about() {
   <section class="panel"><h2>المصادر</h2><p>كتاب اللغة العربية للصف الخامس الأساسي، الجزء الأول، وزارة التربية والتعليم الفلسطينية، الطبعة الثالثة، ٢٠٢٠، ص ٦–١٢. نص الآيات بالرسم العثماني من Quran JSON (Tanzil).</p><p>تلاوة الشيخ محمود خليل الحصري من المصحف المعلّم تُبث مباشرة عبر مؤسسة القرآن عند طلبها. <a href="https://api-docs.quran.foundation/legal/developer-terms/#31-acceptable-use" target="_blank" rel="noopener noreferrer">شروط استخدام التسجيلات</a></p></section></div>`;
 }
 
+const faqTopics = [/اسم|فعل|حرف|نحو/,/لام|شمس|قمر|املاء/,/جيم|حاء|نسخ|خط/,/فراغ|جملة|تعبير|عنوان/,/اي[ةات]|مفردات|معنى|قراءة|النحل/];
+function understandQuestion(value) {
+  const query = normalize(value).replace(/[أإآ]/g,'ا');
+  const word = vocab.find(([label])=>{
+    const term = normalize(label).replace(/[أإآ]/g,'ا');
+    return query.includes(term) || query.split(/[^\p{L}]+/u).includes(term.replace(/^ال/,''));
+  });
+  if(word) return {text:'«'+word[0]+'» تعني '+word[1],audio:''};
+  const topic = faqTopics.findIndex(pattern=>pattern.test(query));
+  if(topic!==-1) return {text:faqs[topic][1],audio:'faq-'+topic};
+  return {text:'جرّب سؤالًا عن أقسام الكلمة، أو اللام الشمسية والقمرية، أو الجيم والحاء، أو مفردات الآيات، أو إكمال الجمل.',audio:''};
+}
+
 function assistantBody() {
   const ongoing=station??active?.skill;
   const advice=isExam()?'اقرأ كل سؤال بهدوء. يمكنك الرجوع إلى السؤال السابق، ثم عرض التقرير بعد التسليم.':
-    ongoing?ongoing.hint:state.exams.pre?'أقترح البدء بـ '+stationFor(nextStation(state)).name+' بناءً على أحدث نتائجك.':'ابدأ بالاختبار القبلي كي أقترح لك محطة تناسبك.';
+    ongoing?ongoing.hint+' '+(
+      level(rating(state,ongoing.id))===0?'ابدأ بالمثال المبسّط في التدريب العلاجي.':
+      level(rating(state,ongoing.id))===2?'جرّب تحدّي الإثراء بعد المراجعة.':'استعن بتلميحات التدريب الموجّه عند الحاجة.'
+    ):state.exams.pre?'أقترح البدء بـ '+stationFor(nextStation(state)).name+' بناءً على أحدث نتائجك.':'ابدأ بالاختبار القبلي كي أقترح لك محطة تناسبك.';
   const selected=faqs.find(([q])=>q===currentFaq);
   const cue=isExam()?'guide-exam':ongoing?'hint-'+ongoing.id:state.exams.pre?'guide':'guide-start';
   return `<div class="assistant-intro"><img src="assets/mascot.webp" alt="رفيق الضاد، شخصية ذات أوراق خضراء" width="66" height="66"><div><p>${advice}</p>${sound(cue,'اسمع الإرشاد',true)}</div></div>
-    ${isExam()?'':`<div class="faq"><h3>كيف أساعدك؟</h3>${faqs.map(([q],i)=>`<button type="button" class="btn secondary small" data-act="faq/${i}" aria-pressed="${q===currentFaq}">${q}</button>`).join('')}
+    ${isExam()?'':`<div class="faq"><h3>كيف أساعدك؟</h3>
+    <form id="ask-companion"><label class="field">سؤالك عن الوحدة<input name="query" required maxlength="100" placeholder="مثلًا: ما معنى الفلك؟"></label>
+    <button type="submit" class="btn secondary small">اسأل رفيق الضاد</button></form>
+    <div id="companion-answer" aria-live="polite"></div>${faqs.map(([q],i)=>`<button type="button" class="btn secondary small" data-act="faq/${i}" aria-pressed="${q===currentFaq}">${q}</button>`).join('')}
     ${selected?`<div class="example" role="status"><p>${selected[1]}</p>${sound('faq-'+faqs.indexOf(selected),'اسمع الشرح',true)}</div>`:''}</div>
     <div class="row">${ongoing?link('تدريب '+ongoing.skill,'practice/'+ongoing.id,'primary small','arrow'):link(state.exams.pre?'المحطة المقترحة':'ابدأ التشخيص',state.exams.pre?'lesson/'+nextStation(state):'pre','primary small','arrow')}</div>`}
     <small>مساعد تعليمي قائم على قواعد ومعرفة محلية بالوحدة.</small>`;
@@ -415,6 +434,8 @@ function visit() {
   if(location.hash==='#content') {main.focus();return;}
   if(modal.open) modal.close();
   stop();
+  conceptAnimations.forEach(animation=>animation.cancel());
+  conceptAnimations=[];
   main.querySelector('.recitation audio')?.pause();
   drawer=false;
   currentFaq='';
@@ -615,6 +636,15 @@ function handle(action,el) {
     case 'print': window.print();break;
   }
 }
+
+modal.addEventListener('submit',event=>{
+  if(event.target.id!=='ask-companion' || isExam()) return;
+  event.preventDefault();
+  stop();
+  const {text,audio}=understandQuestion(new FormData(event.target).get('query'));
+  modal.querySelector('#companion-answer').innerHTML='<div class="example"><p>'+esc(text)+'</p>'+
+    (audio?sound(audio,'اسمع الشرح',true):'')+'</div>';
+});
 
 document.addEventListener('click',event=>{
   const el=event.target.closest('[data-act]');

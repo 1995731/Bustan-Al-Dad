@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {pre,post,practice,mastery,games,stations,vocab,dictationFallback} from '../content.js';
-import {key} from '../engine.js';
+import {key,normalize} from '../engine.js';
 
 const playwrightModule = process.env.PLAYWRIGHT_MODULE ?? 'playwright';
 const {chromium} = await import(playwrightModule);
@@ -91,6 +91,7 @@ try {
   await goto('pre');
   await page.locator('#companion').click();
   assert.equal(await page.locator('.faq').count(),0);
+  assert.equal(await page.locator('#ask-companion').count(),0);
   await page.keyboard.press('Escape');
 
   await assess('pre',pre,(q,i)=>q.skill==='reading'||i===3);
@@ -126,6 +127,9 @@ try {
       await page.locator('.vocab-grid summary').first().click();
       assert.equal(await page.locator('.vocab-grid details[open]').count(),1);
       await page.locator('#companion').click();
+      await page.getByRole('textbox', {name:'سؤالك عن الوحدة'}).fill('ما معنى الفلك؟');
+      await page.getByRole('button', {name:'اسأل رفيق الضاد'}).click();
+      assert.match(normalize(await page.locator('#companion-answer').textContent()),/السفن/);
       await act('faq/2',page.locator('dialog'));
       assert.match(await page.locator('dialog .example').textContent(),/الجيم/);
       await page.keyboard.press('Escape');
