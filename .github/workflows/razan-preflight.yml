@@ -1,4 +1,4 @@
-name: Verify saved ElevenLabs permissions
+name: Verify ElevenLabs voice and credit access
 on:
   push:
     branches: [audio-razan-preflight]
