@@ -1,12 +1,12 @@
 importScripts('./audio-catalog.js');
 
-const CACHE = 'bustan-core-v5';
+const CACHE = 'bustan-core-v6';
 const CORE = [
   './','./index.html','./style.css','./app.js','./engine.js','./content.js','./quran.js',
   './activity.js','./icons.js','./handwriting.js','./media.js','./audio-catalog.js','./recitation.js','./manifest.webmanifest',
   ...['orchard','orchard-map','mascot','reading','grammar','spelling','writing','expression','animals','rain','plants','sea','story'].map(x=>'./assets/'+x+'.webp'),
   ...['cairo-arabic','amiri','amiri-quran'].map(x=>'./assets/'+x+'.woff2'),
-  './assets/icon-192.png','./assets/icon-512.png',...Object.values(self.bustanRecordings)
+  './assets/brand-192.png','./assets/brand-512.png',...Object.values(self.bustanRecordings)
 ];
 const coreUrls = new Set(CORE.map(file=>new URL(file,self.registration.scope).href));
 
