@@ -1,0 +1,49 @@
+name: Import HeyGen educational audio
+on:
+  push:
+    branches: [audio-razan-preflight]
+    paths: ['.github/workflows/heygen-import.yml']
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Download and decode educational recordings
+        run: |
+          python - <<'PY'
+          import pathlib, re, subprocess, urllib.request
+          files = [["welcome.mp3","https://resource2.heygen.ai/text_to_speech/2ad0f5202cb449fa878a074bea960227/deb98dd585124adc9b0e547b161cb2a0/id=dacef68afa254e22aef335e752ac2c24.mp3"],["instructions.mp3","https://resource2.heygen.ai/text_to_speech/2ad0f5202cb449fa878a074bea960227/deb98dd585124adc9b0e547b161cb2a0/id=5002675b23c7446bb7d37c35c9f360c8.mp3"],["lesson-reading.mp3","https://resource2.heygen.ai/text_to_speech/2ad0f5202cb449fa878a074bea960227/deb98dd585124adc9b0e547b161cb2a0/id=97860d0eddeb4a62ada3cd4949d4807c.mp3"]]
+          sw = pathlib.Path('sw.js')
+          for name, url in files:
+              output = pathlib.Path('assets/audio', name)
+              assert output.is_file()
+              with urllib.request.urlopen(url, timeout=30) as audio:
+                  output.write_bytes(audio.read())
+              subprocess.run(['ffmpeg', '-v', 'error', '-xerror', '-i', str(output), '-f', 'null', '-'], check=True)
+              duration = subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(output)], text=True)
+              assert float(duration)>0
+              print(name, duration.strip())
+          current = sw.read_text()
+          updated, count = re.subn(r"'bustan-core-v(\d+)'", lambda m: "'bustan-core-v"+str(int(m[1])+1)+"'", current)
+          assert count == 1
+          sw.write_text(updated)
+          if len(files)==3:
+              doc = pathlib.Path('AUDIO.md')
+              contents = doc.read_text().split('\n\n', 3)
+              contents[1] = 'تضم النسخة الحالية ٢٧ مقطعًا تعليميًا بالفصحى بصيغة MP3. سُجّلت مقاطع الترحيب وتعليمات الاختبار وشرح شجرة القراءة بصوت **رزان (Razan)** من HeyGen. المقاطع الأربعة والعشرون الأخرى بصوت Nabra-82M.'
+              contents[2] = 'استُخدمت نصوص الجدول لتوليد المقاطع الثلاثة في HeyGen. يسجّل ملف `audio-catalog.js` مساراتها، ويخزّنها عامل الخدمة في `sw.js`.'
+              doc.write_text('\n\n'.join(contents))
+          PY
+      - name: Commit reviewed file changes to a release branch
+        run: |
+          git diff --check
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add assets/audio sw.js AUDIO.md
+          git commit -m 'Add Razan educational recordings from HeyGen'
+          git rev-parse HEAD
+          git push origin HEAD:refs/heads/audio-razan-release
