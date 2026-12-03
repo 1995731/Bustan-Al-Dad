@@ -1,0 +1,71 @@
+name: Record approved Alice educational audio
+on:
+  push:
+    branches: [audio-razan-preflight]
+    paths: ['.github/workflows/alice-release.yml']
+permissions:
+  contents: write
+jobs:
+  record:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 8ce47e5b7d62ff343ee6d255f113778615279f51
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Synthesize and decode the recordings
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+        run: |
+          python - <<'PY'
+          import json, os, pathlib, re, subprocess, urllib.error, urllib.request
+          def request(route, data=None):
+              headers = {'xi-api-key': os.environ['ELEVENLABS_API_KEY']}
+              if data is not None:
+                  headers['Content-Type'] = 'application/json'
+                  data = json.dumps(data, ensure_ascii=False).encode()
+              req = urllib.request.Request('https://api.elevenlabs.io' + route, data=data, headers=headers)
+              try:
+                  with urllib.request.urlopen(req, timeout=45) as response:
+                      return response.read()
+              except urllib.error.HTTPError as error:
+                  raise SystemExit(f'{route}: {error.code} {error.read().decode()}')
+          doc = pathlib.Path('AUDIO.md')
+          text = doc.read_text()
+          files = re.findall(r'^\| `([a-z0-9-]+\.mp3)` \| [^|]+ \| ([^|]+?) \|$', text, re.M)
+          assert len(files) == len({name for name, _ in files}) == 27
+          voice = 'Xb7hH8MSUJpSbSDYk0k2'
+          available = json.loads(request('/v2/voices?search=Alice'))
+          assert any(v['voice_id'] == voice for v in available['voices']), 'Alice is not yet in My Voices'
+          sub = json.loads(request('/v1/user/subscription'))
+          assert sub['character_limit'] - sub['character_count'] >= sum(len(s) for _, s in files)
+          assert files[0][0] == 'welcome.mp3'
+          for name, script in files[1:]:
+              output = pathlib.Path('assets/audio', name)
+              assert output.is_file()
+              params = {'text': script, 'model_id': 'eleven_multilingual_v2',
+                        'voice_settings': {'speed': 0.91, 'stability': 0.62, 'similarity_boost': 0.78}}
+              output.write_bytes(request('/v1/text-to-speech/' + voice + '?output_format=mp3_44100_128', params))
+              subprocess.run(['ffmpeg', '-v', 'error', '-xerror', '-i', str(output), '-f', 'null', '-'], check=True)
+              print('Validated', name, flush=True)
+          subprocess.run(['ffmpeg', '-v', 'error', '-xerror', '-i', 'assets/audio/welcome.mp3', '-f', 'null', '-'], check=True)
+          print('Validated existing welcome.mp3', flush=True)
+          sw = pathlib.Path('sw.js')
+          updated, count = re.subn(r'bustan-core-v(\d+)', lambda m: 'bustan-core-v' + str(int(m[1])+1), sw.read_text())
+          assert count == 1
+          sw.write_text(updated)
+          parts = text.split('\n\n', 3)
+          parts[1] = 'المقاطع التعليمية الـ٢٧ بصوت أليس (Alice) بالفصحى، من [elevenlabs.io](https://elevenlabs.io/).'
+          parts[2] = 'وُلّدت ملفات MP3 من نصوص الجدول وتُخزّن محليًا ضمن موارد التطبيق.'
+          doc.write_text('\n\n'.join(parts))
+          PY
+      - name: Save validated release
+        run: |
+          git diff --check
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add assets/audio sw.js AUDIO.md
+          git commit -m 'Record educational audio in Arabic with ElevenLabs Alice'
+          git push origin HEAD:refs/heads/elevenlabs-alice-release
+          git rev-parse HEAD
