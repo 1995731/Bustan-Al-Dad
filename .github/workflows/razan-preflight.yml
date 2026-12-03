@@ -1,0 +1,36 @@
+name: Check Razan availability
+on:
+  push:
+    branches: [audio-razan-preflight]
+    paths: ['.github/workflows/razan-preflight.yml']
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check ElevenLabs voice access
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+        run: |
+          python - <<'PY'
+          import json, os, urllib.error, urllib.request
+          key = os.environ['ELEVENLABS_API_KEY']
+          if not key:
+              raise SystemExit('ElevenLabs secret is empty')
+          for path in ['/v2/voices?search=Razan', '/v1/user/subscription']:
+              request = urllib.request.Request('https://api.elevenlabs.io'+path, headers={'xi-api-key':key})
+              try:
+                  with urllib.request.urlopen(request, timeout=30) as response:
+                      data = json.load(response)
+              except urllib.error.HTTPError as error:
+                  body = json.load(error)
+                  detail = body.get('detail', {})
+                  print(path, error.code, detail.get('status') if isinstance(detail, dict) else '')
+                  continue
+              if 'voices' in data:
+                  for voice in data['voices']:
+                      print(voice['name'], voice['voice_id'], voice.get('labels', {}))
+                  print('Voice matches:', len(data['voices']))
+              else:
+                  print('Subscription:', data.get('tier'), data.get('character_count'), data.get('character_limit'))
+          PY
