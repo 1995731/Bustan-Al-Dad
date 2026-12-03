@@ -1,6 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {statSync} from 'node:fs';
 import {pre,post,stations,practice,mastery,games,dictationFallback} from '../content.js';
+import '../audio-catalog.js';
 import verses from '../quran.js';
 import {level,pct,correct,report,fresh,readState,rating,progress,stars,unit,certified,nextStation,ids} from '../engine.js';
 
@@ -56,11 +58,17 @@ test('completion, stars, certificate gates and storage fallback',()=>{
   assert.deepEqual(readState({getItem:()=>'{ broken'}),fresh());
   assert.deepEqual(readState({getItem:()=>JSON.stringify(state)}),state);
 });
-test('content includes the complete numbered passage and eight playable games',()=>{
+test('content includes the complete numbered passage and nine playable games',()=>{
   assert.deepEqual(verses.map(v=>v.id),[5,6,7,8,9,10,11,12,13,14]);
   assert.match(verses[0].text,/خَلَقَهَا/);
   assert.match(verses.at(-1).text,/تَشۡكُرُونَ$/);
-  assert.equal(games.length,8);
-  const examItems = new Set([...pre,...post].map(q=>q.prompt));
-  assert.equal(games.flatMap(game=>game[3]??[]).some(q=>examItems.has(q.prompt)),false);
+  assert.equal(games.length,9);
+  assert.deepEqual(new Set(games[8][3].map(item=>item.choices[item.answer])),new Set(['حيوان','نبات','جماد']));
+  const examPrompts=new Set([...pre,...post].map(item=>item.prompt));
+  assert.ok(games.flatMap(game=>game[3]??[]).every(item=>!examPrompts.has(item.prompt)));
+});
+test('all offline audio catalog entries are present',()=>{
+  for(const file of Object.values(globalThis.bustanRecordings)) {
+    assert.ok(statSync(new URL('../'+file.slice(2),import.meta.url)).size>1000,file);
+  }
 });

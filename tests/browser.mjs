@@ -11,7 +11,10 @@ const browser=await chromium.launch({
   args:['--no-sandbox','--disable-dev-shm-usage',...(process.env.CHROMIUM_SPKI?['--ignore-certificate-errors-spki-list='+process.env.CHROMIUM_SPKI]:[])]
 });
 const errors=[];
-const context=await browser.newContext({viewport:{width:1440,height:1000}});
+const context=await browser.newContext({
+  viewport:{width:1440,height:1000},
+  ignoreHTTPSErrors:process.env.BUSTAN_TEST_PROXY==='1'
+});
 const page=await context.newPage();
 page.setDefaultTimeout(5000);
 page.on('pageerror',error=>errors.push(error.message));
@@ -75,6 +78,12 @@ try {
   await act('audio-play');
   assert.match(await page.locator('.audio-status').first().textContent(),/مكتوم/);
   await act('mute');
+  await act('audio-play');
+  await page.waitForFunction(()=>document.querySelector('.audio-status').textContent.includes('قيد التشغيل'));
+  await act('audio-pause');
+  assert.match(await page.locator('.audio-status').first().textContent(),/مؤقتًا/);
+  await act('audio-repeat');
+  await page.waitForFunction(()=>document.querySelector('.audio-status').textContent.includes('قيد التشغيل'));
   await act('start');
   await page.waitForURL('**/#goals');
   await page.locator('.goal-card').first().waitFor();
@@ -90,13 +99,30 @@ try {
   assert.equal(data.exams.pre.overall,67);
   await goto('map');
   assert.equal(await page.locator('.station-card').count(),5);
+  assert.equal(await page.locator('.map-stop a').count(),5);
   assert.match(await page.locator('.recommended').locator('..').getAttribute('href'),/reading/);
+  await page.locator('.map-stop.reading a').focus();
+  await page.keyboard.press('Enter');
+  await page.waitForURL('**/#lesson/reading');
 
   for(const [id,tier] of [['reading',0],['grammar',1],['spelling',2],['writing',1],['expression',2]]) {
     await goto('lesson/'+id);
     assert.equal(await page.locator('.lesson-hero h1').count(),1);
     if(id==='reading') {
       assert.equal(await page.locator('.ayah').count(),10);
+      await page.locator('[data-ayah-select]').selectOption('5');
+      await act('recite-play');
+      await page.waitForFunction(()=>document.querySelector('.recitation audio').currentTime>0.1,null,{timeout:15000});
+      assert.equal(await page.locator('[data-verse="5"].verse-playing').count(),1);
+      await act('recite-pause');
+      assert.equal(await page.locator('.recitation audio').evaluate(el=>el.paused),true);
+      await page.locator('[data-repeat]').check();
+      await act('recite-play');
+      await page.waitForFunction(()=>document.querySelector('[data-verse="5"]').classList.contains('verse-playing'));
+      await page.locator('.recitation audio').evaluate(el=>el.dispatchEvent(new Event('ended')));
+      assert.ok(await page.locator('.recitation audio').evaluate(el=>el.src.endsWith('016005.mp3')));
+      await act('recite-stop');
+      assert.equal(await page.locator('.recitation audio').getAttribute('src'),null);
       await page.locator('.vocab-grid summary').first().click();
       assert.equal(await page.locator('.vocab-grid details[open]').count(),1);
       await page.locator('#companion').click();
@@ -183,7 +209,7 @@ try {
       await page.locator('[data-save-line]').click();
     } else await complete(game[3]);
   }
-  assert.equal(Object.values((await state()).games).filter(Boolean).length,8);
+  assert.equal(Object.values((await state()).games).filter(Boolean).length,games.length);
   await assess('post',post);
   await goto('progress');
   assert.match(await page.locator('.chart+ p').textContent(),/٣٣/);
@@ -208,6 +234,10 @@ try {
   await mobile.locator('.hero').waitFor();
   assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth===innerWidth),true);
   await act('menu',mobile);
+  await mobile.locator('nav a[href="#map"]').click();
+  await mobile.locator('.map-stop').first().waitFor();
+  assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth===innerWidth),true);
+  await act('menu',mobile);
   await mobile.locator('nav a[href="#games"]').click();
   await mobile.locator('.game-grid').waitFor();
   assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth===innerWidth),true);
@@ -222,6 +252,13 @@ try {
   await page.locator('.quran').waitFor();
   await page.locator('.nature-grid img[src="assets/animals.webp"]').scrollIntoViewIfNeeded();
   await page.waitForFunction(()=>document.querySelector('img[src="assets/animals.webp"]').naturalWidth>0);
+  assert.equal(await page.evaluate(async()=>{
+    const audio=await fetch('./assets/audio/welcome.mp3',{headers:{Range:'bytes=0-1023'}});
+    return audio.status===206&&(await audio.arrayBuffer()).byteLength===1024;
+  }),true);
+  await goto('home');
+  await act('audio-play');
+  await page.waitForFunction(()=>document.querySelector('.audio-status').textContent.includes('قيد التشغيل'));
   await goto('game/0');
   assert.equal(await page.locator('.completion').count(),1);
   await context.setOffline(false);
@@ -235,7 +272,7 @@ try {
   assert.equal((await state()).name,'');
   assert.equal(Object.keys((await state()).exams).length,0);
   assert.deepEqual(errors,[]);
-  console.log('Chromium passed: both assessments, three adaptive paths, five lessons, eight games, touch-size layout, local persistence, certificate and print action, and offline reload.');
+  console.log('Chromium passed: both assessments, three adaptive paths, five lessons, nine games, map navigation, recitation controls, offline narration, touch-size layout, local persistence, certificate and print action.');
 } finally {
   await browser.close();
 }

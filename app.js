@@ -2,7 +2,8 @@ import {academic,stations,vocab,pre,post,mastery,practice,games,faqs,dictationFa
 import verses from './quran.js';
 import {key,fresh,readState,level,paths,correct,report,rating,nextStation,progress,stars,unit,certified,pct} from './engine.js';
 import {icon} from './icons.js';
-import {recitation,hasAudio,play,stop,pauseAudio,replay} from './media.js';
+import {hasAudio,play,stop,pauseAudio,replay} from './media.js';
+import {recitationPanel,bindRecitation} from './recitation.js';
 import {board,bindBoard} from './handwriting.js';
 import {esc,n,pc,button,link,bar,sound,question,valid,bindQuestion,feedback} from './activity.js';
 
@@ -79,12 +80,29 @@ function home() {
   </div>`;
 }
 
+function orchardMap(suggested) {
+  return `<div class="orchard-map" aria-label="مسار المحطات في البستان">
+    <img src="assets/orchard-map.webp" alt="ممر متعرّج بين الأشجار والزهور وبركة ماء في البستان" width="1440" height="960">
+    <ul class="map-stops">${stations.map(s=>{
+      const score=progress(state,s.id);
+      const status=score===100?'متقنة':score?'قيد التعلّم':'لم تبدأ';
+      return `<li class="map-stop ${s.id} ${s.color}">
+        <a href="#lesson/${s.id}" aria-label="${s.name}، ${status}، ${pc(score)}، ${n(stars(state,s.id))} نجوم${s.id===suggested?'، مقترحة لك':''}">
+          <span class="map-marker">${icon(score===100?'check':s.icon)}</span>
+          <span class="map-stop-label"><b>${s.name}</b><small>${s.id===suggested?'مقترحة لك':status} · ${pc(score)}</small></span>
+        </a></li>`;
+    }).join('')}</ul>
+  </div>`;
+}
+
 function mapSection(full) {
-  const suggested=state.exams.pre?nextStation(state):null;
+  const suggested=state.exams.pre&&unit(state)<100?nextStation(state):null;
+  const heading=full?'h1':'h2';
   return `<section class="map-section">
-    <div class="section-head"><div><span class="section-kicker">${icon('map')} المحطات التعليمية</span><h2>خريطة بستان الضاد</h2><p>اختر محطتك واجمع النجوم عندما تتقن مهارة جديدة.</p></div>
+    <div class="section-head"><div><span class="section-kicker">${icon('map')} المحطات التعليمية</span><${heading}>خريطة بستان الضاد</${heading}><p>اختر محطتك واجمع النجوم عندما تتقن مهارة جديدة.</p></div>
     ${full?link('الاختبار البعدي','post','secondary','target'):link('عرض الخريطة','map','soft','arrow')}</div>
     ${full&&suggested?tip('محطتك المقترحة',`ابدأ بـ <strong>${stationFor(suggested).name}</strong> حسب أحدث نتائجك، أو اختر أي محطة من الخريطة.`):''}
+    ${full?orchardMap(suggested):''}
     <div class="station-grid">
     ${stations.map((s,i)=>{
       const score=progress(state,s.id);
@@ -133,14 +151,15 @@ function extraLesson(s) {
   if(s.id==='reading') return reading();
   if(s.id==='grammar') return `<div class="mini-grid motion-grid" data-demo="grammar">
     ${[['شَجَرٌ','اسم','يدل على نبات دون زمن'],['أَنْزَلَ','فعل','حدث وقع في الماضي'],['مِنْ','حرف','يظهر معناه مع غيره']].map(([word,label,body],i)=>`<div class="mini-panel"><span class="mini-icon">${icon(['leaf','clock','basket'][i])}</span><strong>${word}</strong><b>${label}</b><span>${body}</span></div>`).join('')}
-    </div>${demoControls('عرض التصنيف')}`;
+    </div>${demoControls('عرض التصنيف')}<p>${link('جرّب سلال النحو','game/1','soft','basket')}</p>`;
   if(s.id==='spelling') return `<div class="mini-grid motion-grid" data-demo="spelling">
     <div class="mini-panel gold"><span class="mini-icon">${icon('sun')}</span><strong>الشَّمْسُ</strong><span>لام مكتوبة، والشين مشددة.</span>${sound('الشَّمْسُ')}</div>
     <div class="mini-panel sky"><span class="mini-icon">${icon('clock')}</span><strong>الْقَمَرُ</strong><span>لام مكتوبة ومنطوقة.</span>${sound('الْقَمَرُ')}</div></div>
     ${demoControls('أظهر الفرق')}
-    <details><summary>الحروف الشمسية والقمرية</summary><p><b>الشمسية:</b> ت ث د ذ ر ز س ش ص ض ط ظ ل ن</p><p><b>القمرية:</b> أ ب ج ح خ ع غ ف ق ك م هـ و ي</p></details>`;
+    <details><summary>الحروف الشمسية والقمرية</summary><p><b>الشمسية:</b> ت ث د ذ ر ز س ش ص ض ط ظ ل ن</p><p><b>القمرية:</b> أ ب ج ح خ ع غ ف ق ك م هـ و ي</p></details>
+    <p>${link('جرّب سلال الشمس والقمر','game/2','soft','sun')}</p>`;
   if(s.id==='writing') return '<p class="calligraphy">جَمالٌ · شَجَرٌ · ثَلْجٌ · خَرَجَ<br>حَلْيَةٌ · بَحْرٌ · مِلْحٌ · فَرِحَ</p>';
-  return `<div class="story-art"><img src="assets/story.webp" alt="رجل قرب بئر يسقي كلبًا عطشان في الصحراء" loading="lazy"><div><h3>موقف للتعبير</h3><p>عطش رجلٌ في الصحراء، فنزل إلى البئر وشرب. وعندما رأى كلبًا يلهث، نزل مرة أخرى وملأ حذاءه ماءً ليسقيه.</p><p>فكّر في عنوان يعبّر عن مساعدة الرجل للكلب.</p></div></div>`;
+  return `<div class="story-art"><img src="assets/story.webp" alt="رجل قرب بئر يسقي كلبًا عطشان في الصحراء" loading="lazy"><div><h3>موقف للتعبير</h3><p>عطش رجلٌ في الصحراء، فنزل إلى البئر وشرب. وعندما رأى كلبًا يلهث، نزل مرة أخرى وملأ حذاءه ماءً ليسقيه.</p><p>فكّر في عنوان يعبّر عن مساعدة الرجل للكلب.</p>${link('أكمل أحداث القصة','game/6','soft','flower')}</div></div>`;
 }
 
 const demoControls=label=>`<div class="row demo-controls">${button(label,'concept-play','secondary small','play')}${button('وقفة / متابعة','concept-pause','secondary small','pause')}</div>`;
@@ -149,11 +168,12 @@ function reading() {
   return `<section class="reading-box" aria-labelledby="passage">
   <h3 id="passage">مِنْ نِعَمِ الخالِقِ</h3>
   <p>أسبغ اللهُ – عزَّ وجلَّ – علينا نِعَمًا لا تُعَدُّ ولا تُحصى، ظاهرةً وباطنةً، هي قناطيرُ من الخير، ومسالكُ للسعادة، ومدعاةٌ للاستزادة بالحمد والشكر. وهذه الآياتُ (٥–١٤) من سورة النحل المكيّة، فيها بعضُ النِّعَم العظيمة، والعطايا الوفيرة التي خلقها الله تعالى بدقّة وإتقان؛ لتهيئة سبل العيش الكريم للبشريّة على كوكب الأرض.</p>
-  <figure><figcaption>سورة النحل · الآيات ٥–١٤</figcaption><div class="quran" lang="ar">${verses.map(({id,text})=>`<span>${text} <span class="ayah" aria-label="الآية ${n(id)}">${n(id)}</span></span>`).join(' ')}</div></figure>
-  ${recitation?`<div class="recitation"><audio controls preload="none" src="${esc(recitation.file)}" aria-label="المصحف المعلم بصوت الشيخ محمود خليل الحصري"></audio><label class="checkline"><input type="checkbox" data-loop> تكرار التلاوة</label><p>${esc(recitation.credit)}</p></div>`:'<p class="media-note">يمكنك قراءة الآيات هنا. سيُضاف تسجيل المصحف المعلِّم للشيخ محمود خليل الحصري عند توثيق إذن إعادة نشره.</p>'}
+  <figure><figcaption>سورة النحل · الآيات ٥–١٤</figcaption><div class="quran" lang="ar" translate="no">${verses.map(({id,text})=>`<span data-verse="${id}">${text} <span class="ayah" aria-label="الآية ${n(id)}">${n(id)}</span></span>`).join(' ')}</div></figure>
+  ${recitationPanel()}
   <div class="nature-grid">${Object.entries(natureAlt).map(([id,alt])=>`<figure><img src="assets/${id}.webp" alt="${alt}" loading="lazy"><figcaption>${natureNames[id]}</figcaption></figure>`).join('')}</div>
   <h3>بطاقات المفردات</h3><p>اختر كلمة لتكشف معناها.</p>
   <div class="vocab-grid">${vocab.map(([word,meaning,img])=>`<details><summary><img src="assets/${img}.webp" alt="" width="44" height="44" loading="lazy"><b>${word}</b></summary><p>${meaning}</p></details>`).join('')}</div>
+  <div class="row reading-games">${link('طابق الكلمات بمعانيها','game/3','soft','book')}${link('صنّف الأسماء من الآيات','game/8','soft','basket')}</div>
   </section>`;
 }
 
@@ -219,7 +239,13 @@ function activityPage(type,id) {
   }
   const d=state.attempts[route]??={index:0,results:[],tier:type==='practice'?level(rating(state,id)):null};
   if(route==='game/4') d.orderRevision=1;
-  let bank=game?game[3]:type==='practice'?practice[id][d.tier]:mastery[id];
+  if(route==='game/6' && !d.finished && !d.storyRevision) {
+    d.index=0;
+    d.results=[];
+    delete d.session;
+    d.storyRevision=1;
+  }
+  const bank=game?game[3]:type==='practice'?practice[id][d.tier]:mastery[id];
   if(d.finished) {
     const score=pct(d.results.filter(Boolean).length,d.results.length);
     const message=game?'أكملت جميع مراحل اللعبة وجمعت ثمرة.':(score>=80?'أظهرتَ إتقانًا في المحاولة الأولى.':'تستطيع متابعة التدريب وإعادة التقويم بعد المراجعة.');
@@ -242,7 +268,7 @@ function activityPage(type,id) {
     ${subtitle(game?game[0]:type==='practice'?'تدريب '+s.skill:'تقويم '+s.skill,game?game[1]:type==='practice'?paths[d.tier]:'أجب أولًا، ثم اقرأ تفسير الإجابة وجرّب مرة أخرى عند الحاجة.')}
     ${type==='practice'&&d.tier===0?tip('مثال يساعدك',s.example):type==='practice'&&d.tier===2?tip('تحدّ إضافي',s.enrich):''}
     ${q!==original?tip('الكتابة البصرية','يمكنك متابعة التدريب البصري عندما لا يتوفر صوت عربي على جهازك.'):''}
-    ${question(q,session,{allowHint:true,section:skill.name,next:d.index===bank.length-1?'عرض النتيجة':'تابع',hero:game&&['sort','fruit'].includes(q.kind)?image(skill,'sort-art'):''})}
+    ${question(q,session,{allowHint:true,section:skill.name,next:d.index===bank.length-1?'عرض النتيجة':'تابع',hero:game&&['sort','fruit'].includes(q.kind)?image(id==='1'?stationFor('reading'):skill,'sort-art'):''})}
     </div>`;
 }
 
@@ -332,9 +358,9 @@ function about() {
   <section class="panel"><h2>المشكلة والفئة المستهدفة</h2><p>يساعد المشروع طلبة الصف الخامس في المنهاج الفلسطيني على استدراك المهارات اللغوية التي تأثرت بالحرب والانقطاع المتكرر عن التعليم. يتعلّم الطالب على قدر سرعته، ويستأنف تقدمه دون تسجيل حساب.</p><h3>الأهداف</h3><ul>${stations.map(s=>`<li>${s.goal}</li>`).join('')}</ul><p>${course}، الوحدة الأولى «عظمة الخالق».</p></section>
   <section class="panel"><h2>نموذج ADDIE في التطبيق</h2><dl class="academic-list">${stages.map(([label,body])=>`<div><dt>${label}</dt><dd>${body}</dd></div>`).join('')}</dl></section>
   <section class="panel"><h2>استراتيجيات التدريس</h2><dl class="academic-list">${strategies.map(([label,body,id])=>`<div><dt><a href="#${id}">${label}</a></dt><dd>${body}</dd></div>`).join('')}</dl></section>
-  <section class="panel"><h2>أدوات المشروع وتكلفته</h2><ul><li>ChatGPT وCodex للصياغة التربوية وبناء التطبيق والتصحيح والتكيّف.</li><li>ImageGen للرسوم الأصلية في البستان والدروس.</li><li>ElevenLabs مخصّص لإنتاج التسجيلات التعليمية. تعذّر إنتاجها في هذه النسخة بسبب نفاد رصيد الحساب. يشغّل التطبيق الشرح بصوت عربي عند توفره على الجهاز أو المتصفح.</li><li>رفيق الضاد مساعد تعليمي يعتمد على قواعد محلية وقاعدة معرفة مرتبطة بالوحدة.</li></ul><p>يستخدم التطبيق استضافة ثابتة وتخزينًا محليًا، ويعمل دون اشتراك أو قاعدة بيانات مدفوعة. حقل الاسم اختياري؛ يمكن استخدام اسم مستعار. تبقى المدخلات على الجهاز.</p></section>
+  <section class="panel"><h2>أدوات المشروع وتكلفته</h2><ul><li>ChatGPT وCodex للصياغة التربوية وبناء التطبيق والتصحيح والتكيّف.</li><li>ImageGen للرسوم الأصلية في البستان والدروس.</li><li>استُخدم نموذج Nabra-82M لإنتاج المقاطع التعليمية بالفصحى، وحُفظت ملفاتها داخل التطبيق. تعذّر التوليد عبر ElevenLabs بسبب نفاد رصيد الحساب.</li><li>رفيق الضاد مساعد تعليمي يعتمد على قواعد محلية وقاعدة معرفة مرتبطة بالوحدة.</li></ul><p>يستخدم التطبيق استضافة ثابتة وتخزينًا محليًا، ويعمل دون اشتراك أو قاعدة بيانات مدفوعة. حقل الاسم اختياري. يمكن استخدام اسم مستعار، وتبقى المدخلات على الجهاز.</p></section>
   <section class="panel"><h2>بيانات العرض الأكاديمي</h2><p>تُحفظ هذه الحقول على جهازك.</p><div class="form-grid">${[['student','اسم الطالبة'],['university','الجامعة'],['course','المساق'],['supervisor','المشرف الأكاديمي']].map(([id,label])=>`<label class="field">${label}<input data-academic="${id}" maxlength="100" value="${esc(state.forms[id])}"></label>`).join('')}</div></section>
-  <section class="panel"><h2>المصادر</h2><p>كتاب اللغة العربية للصف الخامس الأساسي، الجزء الأول، وزارة التربية والتعليم الفلسطينية، الطبعة الثالثة، ٢٠٢٠، ص ٦–١٢. نص الآيات بالرسم العثماني من Quran JSON (Tanzil).</p></section></div>`;
+  <section class="panel"><h2>المصادر</h2><p>كتاب اللغة العربية للصف الخامس الأساسي، الجزء الأول، وزارة التربية والتعليم الفلسطينية، الطبعة الثالثة، ٢٠٢٠، ص ٦–١٢. نص الآيات بالرسم العثماني من Quran JSON (Tanzil).</p><p>تلاوة الشيخ محمود خليل الحصري من المصحف المعلّم تُبث مباشرة عبر مؤسسة القرآن عند طلبها. <a href="https://api-docs.quran.foundation/legal/developer-terms/#31-acceptable-use" target="_blank" rel="noopener noreferrer">شروط استخدام التسجيلات</a></p></section></div>`;
 }
 
 function assistantBody() {
@@ -342,9 +368,10 @@ function assistantBody() {
   const advice=isExam()?'اقرأ كل سؤال بهدوء. يمكنك الرجوع إلى السؤال السابق، ثم عرض التقرير بعد التسليم.':
     ongoing?ongoing.hint:state.exams.pre?'أقترح البدء بـ '+stationFor(nextStation(state)).name+' بناءً على أحدث نتائجك.':'ابدأ بالاختبار القبلي كي أقترح لك محطة تناسبك.';
   const selected=faqs.find(([q])=>q===currentFaq);
-  return `<div class="assistant-intro"><img src="assets/mascot.webp" alt="رفيق الضاد، شخصية ذات أوراق خضراء" width="66" height="66"><div><p>${advice}</p>${sound(advice,'اسمع الإرشاد',true)}</div></div>
+  const cue=isExam()?'guide-exam':ongoing?'hint-'+ongoing.id:state.exams.pre?'guide':'guide-start';
+  return `<div class="assistant-intro"><img src="assets/mascot.webp" alt="رفيق الضاد، شخصية ذات أوراق خضراء" width="66" height="66"><div><p>${advice}</p>${sound(cue,'اسمع الإرشاد',true)}</div></div>
     ${isExam()?'':`<div class="faq"><h3>كيف أساعدك؟</h3>${faqs.map(([q],i)=>`<button type="button" class="btn secondary small" data-act="faq/${i}" aria-pressed="${q===currentFaq}">${q}</button>`).join('')}
-    ${selected?`<div class="example" role="status"><p>${selected[1]}</p>${sound(selected[1],'اسمع الشرح',true)}</div>`:''}</div>
+    ${selected?`<div class="example" role="status"><p>${selected[1]}</p>${sound('faq-'+faqs.indexOf(selected),'اسمع الشرح',true)}</div>`:''}</div>
     <div class="row">${ongoing?link('تدريب '+ongoing.skill,'practice/'+ongoing.id,'primary small','arrow'):link(state.exams.pre?'المحطة المقترحة':'ابدأ التشخيص',state.exams.pre?'lesson/'+nextStation(state):'pre','primary small','arrow')}</div>`}
     <small>مساعد تعليمي قائم على قواعد ومعرفة محلية بالوحدة.</small>`;
 }
@@ -381,13 +408,14 @@ function currentRoute() {
   if (extra!==undefined) return 'home';
   if(['home','goals','map','games','progress','pre','post','about','certificate'].includes(type)&&id===undefined) return type;
   if(['lesson','practice','mastery'].includes(type)&&stationFor(id)) return hash;
-  if(type==='game'&&/^[0-7]$/.test(id)) return hash;
+  if(type==='game'&&games[Number(id)]&&String(Number(id))===id) return hash;
   return 'home';
 }
 function visit() {
   if(location.hash==='#content') {main.focus();return;}
   if(modal.open) modal.close();
   stop();
+  main.querySelector('.recitation audio')?.pause();
   drawer=false;
   currentFaq='';
   route=currentRoute();
@@ -438,10 +466,10 @@ function render() {
       header();
     });
   }
-  const reciter=main.querySelector('.recitation audio');
-  reciter?.addEventListener('play',()=>stop());
-  const loop=main.querySelector('[data-loop]');
-  loop?.addEventListener('change',()=>{reciter.loop=loop.checked;});
+  const reciter=main.querySelector('.recitation');
+  if(reciter) bindRecitation(reciter,{muted:()=>state.muted,stopLesson:stop,showVerse:id=>{
+    main.querySelectorAll('[data-verse]').forEach(verse=>verse.classList.toggle('verse-playing',Number(verse.dataset.verse)===id));
+  }});
   if(storageError) main.insertAdjacentHTML('afterbegin','<p class="shell media-note">الحفظ المحلي غير متاح. تبقى رحلتك الحالية مفتوحة حتى تغادر الصفحة.</p>');
 }
 
@@ -516,7 +544,7 @@ function mediaAction(action,el) {
   if(state.muted) {status('الصوت مكتوم. يمكنك تفعيله من أعلى الصفحة.');return;}
   const liveRecitation=main.querySelector('.recitation audio');
   if(liveRecitation&&!liveRecitation.paused) {status('أوقف التلاوة قبل تشغيل شرح صوتي.');return;}
-  if(action==='audio-pause') pauseAudio(status);
+  if(action==='audio-pause') pauseAudio(group.dataset.sound,status);
   else if(action==='audio-repeat') replay(group.dataset.sound,status);
   else play(group.dataset.sound,status);
 }
@@ -614,4 +642,4 @@ $('companion').onclick=()=>openModal('رفيق الضاد',assistantBody());
 modal.addEventListener('close',()=>{currentFaq='';stop();});
 window.addEventListener('hashchange',visit);
 visit();
-if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{});
